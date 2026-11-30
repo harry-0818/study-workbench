@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>学习工作台 · 数学与英语</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6b4f'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23f4f8f2' font-family='Georgia,serif'%3E%E2%88%91%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/style.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
+  onload="window.__katexReady = true"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">∑</div>
+      <div>
+        <h1>学习工作台</h1>
+        <p id="todayLabel">—</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="streak" id="streakBadge" title="连续打卡天数">🔥 0 天</div>
+      <button class="icon-btn" id="btnPair" title="用手机拍照上传">📱</button>
+      <button class="icon-btn" id="btnSettings" title="设置">⚙</button>
+    </div>
+  </header>
+
+  <div class="banner hidden" id="reminderBanner">
+    <span class="banner-dot"></span>
+    <div class="banner-text">
+      <strong>18:00 学习时间到</strong>
+      <span id="bannerSub">先花 25 分钟做数学，再精读一篇英语阅读。</span>
+    </div>
+    <button class="banner-btn" id="bannerGo">开始今天的题 →</button>
+    <button class="banner-close" id="bannerClose" aria-label="关闭">×</button>
+  </div>
+
+  <main class="grid">
+    <aside class="col-left">
+      <section class="card hero">
+        <div class="ring-wrap">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-bg" cx="60" cy="60" r="52" />
+            <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="ring-label"><strong id="pctText">0%</strong><span>今日完成</span></div>
+        </div>
+        <div class="hero-info">
+          <h2 id="heroTitle">今天还没有开始</h2>
+          <p id="heroSub">完成 1 项任务就算迈出第一步。</p>
+          <div class="hero-stats">
+            <div><strong id="statTasks">0/0</strong><span>任务</span></div>
+            <div><strong id="statFocus">0 分钟</strong><span>专注</span></div>
+            <div><strong id="statMistakes">0 道</strong><span>错题</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>今日任务</h2>
+          <button class="ghost-btn" id="btnAddTask">＋ 添加</button>
+        </div>
+        <form id="addTaskForm" class="add-task hidden">
+          <select id="newTaskSubject"><option value="math">数学</option><option value="english">英语</option></select>
+          <input id="newTaskText" type="text" placeholder="例如：刷 10 道三角函数题" maxlength="60" />
+          <button type="submit">加</button>
+        </form>
+        <ul class="task-list" id="taskList"></ul>
+      </section>
+
+      <section class="card timer-card">
+        <div class="card-head">
+          <h2>专注计时</h2>
+          <span class="muted" id="timerMode">25 分钟</span>
+        </div>
+        <div class="timer-display" id="timerDisplay">25:00</div>
+        <div class="timer-controls">
+          <button class="primary-btn" id="btnTimer">开始</button>
+          <button class="ghost-btn" id="btnTimerReset">重置</button>
+        </div>
+        <div class="timer-hint" id="timerHint">完成一段专注会自动记入今天的专注时长。</div>
+      </section>
+
+      <button class="checkin-btn" id="btnCheckin">完成今日打卡</button>
+    </aside>
+
+    <section class="col-right card study-card">
+      <div class="tabs">
+        <button class="tab active" data-tab="tutor">讲题</button>
+        <button class="tab" data-tab="mistakes">错题本 <span class="count" id="mistakeCount">0</span></button>
+      </div>
+
+      <div class="tab-panel" id="tab-tutor">
+        <div class="tutor-bar">
+          <div class="seg" id="subjectSwitch">
+            <button class="seg-btn active" data-subject="math">数学</button>
+            <button class="seg-btn" data-subject="english">英语</button>
+          </div>
+          <div class="tutor-actions">
+            <span class="status-dot" id="apiStatus" title="API 状态"></span>
+            <button class="ghost-btn small" id="btnNewChat">新对话</button>
+          </div>
+        </div>
+
+        <div class="chat" id="chat"></div>
+
+        <div class="composer" id="composer">
+          <div class="attach-row hidden" id="attachRow">
+            <div class="attach-chip">
+              <img id="attachThumb" alt="题目照片预览" />
+              <div class="attach-info">
+                <strong id="attachName">题目照片</strong>
+                <span id="attachMeta">已就绪</span>
+              </div>
+              <button class="icon-btn tiny" id="attachRemove" title="移除照片">×</button>
+            </div>
+          </div>
+          <textarea id="questionInput" rows="2" placeholder="把不会的题贴进来：题目原文、你的思路卡在哪、选项或答案都可以。也可以点 📷 拍照。"></textarea>
+          <div class="composer-foot">
+            <div class="chips">
+              <button class="chip photo-chip" id="btnPhoto">📷 拍照 / 上传</button>
+              <button class="chip" data-prompt="先只给我思路提示，不要直接给答案。">只给提示</button>
+              <button class="chip" data-prompt="请一步步详细讲解，每一步说明为什么这样做。">逐步详解</button>
+              <button class="chip" data-prompt="请出 3 道同类型、难度接近的练习题，并给出答案。">出同类题</button>
+              <button class="chip" data-prompt="用 3 句话总结这道题的考点和我应该记住的易错点。">总结考点</button>
+            </div>
+            <button class="primary-btn" id="btnSend">讲解</button>
+          </div>
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <div class="drop-hint hidden" id="dropHint">松手把题目照片放进来</div>
+        </div>
+      </div>
+
+      <div class="tab-panel hidden" id="tab-mistakes">
+        <div class="mistakes-head">
+          <p class="muted">从讲题结果里点「存入错题本」，复习时点「再讲一遍」。</p>
+          <div class="mistakes-actions">
+            <button class="ghost-btn small" id="btnExport">导出 Markdown</button>
+          </div>
+        </div>
+        <div class="mistakes-list" id="mistakesList"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>数据只保存在本机浏览器 · 讲题由 DeepSeek 提供</span>
+    <span id="footTip">每天 18:00 提醒你学数学和英语</span>
+  </footer>
+</div>
+
+<div class="modal hidden" id="settingsModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>设置</h2>
+      <button class="icon-btn" id="btnCloseSettings" aria-label="关闭">×</button>
+    </div>
+
+    <label class="field">
+      <span>DeepSeek API Key</span>
+      <input id="apiKeyInput" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+      <small>只保存在本浏览器的 localStorage，请求经本机服务转发。也可以不填，改用环境变量 DEEPSEEK_API_KEY 启动。</small>
+    </label>
+
+    <label class="field">
+      <span>模型</span>
+      <select id="modelInput">
+        <option value="deepseek-flash">deepseek-flash（快，支持拍照识图）</option>
+        <option value="deepseek-v4-pro">deepseek-v4-pro（慢，难题更稳，不支持拍照）</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span>每日提醒时间</span>
+      <select id="remindHourInput"></select>
+      <small>页面开着时会弹出提醒；对话里的定时提醒另外设置。</small>
+    </label>
+
+    <div class="field">
+      <span>桌面通知</span>
+      <button class="ghost-btn" id="btnNotify">开启浏览器通知</button>
+      <small id="notifyState">未开启</small>
+    </div>
+
+    <div class="modal-foot">
+      <button class="danger-btn" id="btnClearData">清空本地数据</button>
+      <div class="spacer"></div>
+      <button class="ghost-btn" id="btnCancelSettings">取消</button>
+      <button class="primary-btn" id="btnSaveSettings">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="cameraModal">
+  <div class="camera-card">
+    <video id="cameraVideo" playsinline muted autoplay></video>
+    <div class="camera-foot">
+      <span class="camera-tip">把题目放平整，光线亮一点，公式别被手挡住</span>
+      <div class="camera-actions">
+        <button class="ghost-btn" id="btnCameraCancel">取消</button>
+        <button class="ghost-btn" id="btnCameraFile">从文件选</button>
+        <button class="primary-btn" id="btnShutter">拍照</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="pairModal">
+  <div class="modal-card pair-card">
+    <div class="modal-head">
+      <h2>手机扫码连接</h2>
+      <button class="icon-btn" id="btnClosePair" aria-label="关闭">×</button>
+    </div>
+    <div class="qr-wrap" id="qrWrap">正在生成…</div>
+    <p class="pair-hint">手机和电脑连同一个 Wi-Fi，用相机扫这个码，就能直接拍照上传、同步错题。</p>
+    <div class="pair-urls" id="pairUrls"></div>
+    <div class="modal-foot">
+      <button class="ghost-btn" id="btnCopyLink">复制配对链接</button>
+      <div class="spacer"></div>
+      <button class="primary-btn" id="btnClosePair2">完成</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="pairGate">
+  <div class="modal-card gate-card">
+    <div class="gate-icon">📱</div>
+    <h2>这台设备还没配对</h2>
+    <p class="muted">在电脑上打开工作台，点右上角 <strong>📱</strong>，用手机扫描二维码；或者把配对链接粘贴到下面。</p>
+    <label class="field">
+      <span>配对链接</span>
+      <input id="pairLinkInput" type="url" placeholder="http://192.168.x.x:8787/?token=..." autocomplete="off" />
+    </label>
+    <button class="primary-btn" id="btnPairLink">连接</button>
+  </div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" crossorigin="anonymous"></script>
+<script src="/app.js"></script>
+</body>
+</html>

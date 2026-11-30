@@ -1,0 +1,12 @@
+# 运行数据：令牌、共享状态、上传的照片
+data/
+
+# 编译产物（首次启动会自动用 bin/ocr.swift 重新编译）
+bin/ocr
+bin/mc
+
+# 系统与依赖
+.DS_Store
+node_modules/
+*.log
+.env
