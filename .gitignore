@@ -10,3 +10,12 @@ bin/mc
 node_modules/
 *.log
 .env
+
+# 宣传片中间产物（可重新生成）
+promo/out/frames/
+promo/out/audio.wav
+promo/out/still-*.png
+
+# Python 缓存
+__pycache__/
+*.pyc

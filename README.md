@@ -1,5 +1,9 @@
 # 学习工作台（数学 · 英语）
 
+<p align="center">
+  <a href="promo/out/study-workbench-promo.mp4"><img src="promo/out/teaser.gif" width="720" alt="学习工作台宣传片"></a>
+</p>
+
 一个跑在本机的学习工作台：今日任务、专注计时、打卡、错题本，接入 DeepSeek 的讲题区，手机也能直接拍照上传。数据存在本机 `data/` 目录，电脑和手机同步。
 
 ## 启动
@@ -79,3 +83,7 @@ study-workbench/
 ## License
 
 [MIT](LICENSE) © 2026 harry-0818
+
+## 宣传片
+
+25 秒的成片在 [promo/out/study-workbench-promo.mp4](promo/out/study-workbench-promo.mp4)，画面全部由 [promo/render.py](promo/render.py) 代码渲染，可以改文案重新生成。
