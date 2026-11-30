@@ -272,7 +272,7 @@ def scene_intro(t):
     if p2 > 0:
         f = font("body", 34)
         c = (*MUTED, int(255 * p2))
-        draw_tracked(d, (960, 672 + (1 - p2) * 18), "数学  ·  英语  ·  每天 18:00", f, c, 2)
+        draw_tracked(d, (960, 672 + (1 - p2) * 18), "高中全科  ·  每天 18:00", f, c, 2)
 
     p3 = ease_in_out(seq(t, 1.25, 1.0))
     if p3 > 0:
@@ -289,10 +289,10 @@ def scene_intro(t):
 
 # ---------------------------------------------------------------- 场景：仪表盘
 TASKS = [
-    ("完成 1 组选择填空", "数学", BLUE, BLUE_L),
-    ("复盘 3 道错题，写清错因", "数学", BLUE, BLUE_L),
+    ("读 1 篇时评，摘 3 个论点", "语文", (138, 90, 43), (247, 236, 221)),
+    ("完成 1 组限时练习", "数学", BLUE, BLUE_L),
+    ("复盘 3 道错题，写清错因", "物理", GREEN, GREEN_L),
     ("背 40 个单词（早晚各一遍）", "英语", RED, RED_L),
-    ("精读 1 篇阅读，标出长难句", "英语", RED, RED_L),
 ]
 CHECK_AT = [2.3, 3.35, 4.4, 5.45]
 
@@ -387,15 +387,15 @@ def scene_dashboard(t):
 
 # ---------------------------------------------------------------- 场景：拍照
 PHOTO_LINES = [
-    [("已知函数 f(x)=x", 0), ("3", 1), ("-3x", 0), ("2", 1), ("+2，", 0)],
-    [("求 f(x) 在区间 [0,3] 上的", 0)],
-    [("最大值和最小值。", 0)],
+    [("质量 m=2kg 的物块沿倾角", 0)],
+    [("30° 的斜面下滑，动摩擦因数", 0)],
+    [("0.2，求物块下滑的加速度。", 0)],
 ]
 CHAT_LINES = [
-    ([("考点：导数与单调性。", 0)], 0.0),
-    ([("先求导：f'(x)=3x", 0), ("2", 1), ("-6x", 0)], 0.9),
-    ([("令 f'(x)=0，得 x=0 或 2", 0)], 1.7),
-    ([("端点别漏：f(0)=2，f(3)=2", 0)], 2.5),
+    ([("考点：牛顿第二定律与受力分解", 0)], 0.0),
+    ([("沿斜面：mg sin30 - μmg cos30 = ma", 0)], 0.9),
+    ([("a = 10×(0.5 - 0.2×0.87) ≈ 3.3 m/s", 0), ("2", 1)], 1.7),
+    ([("易错：摩擦力方向与相对运动相反", 0)], 2.5),
 ]
 
 
@@ -477,7 +477,7 @@ def scene_photo(t):
     paste_card(L, card(cw, chh), chat_x, chat_y, int(255 * p2))
     d.rounded_rectangle((chat_x, chat_y, chat_x + cw, chat_y + chh), 26, fill=(255, 253, 249, 0))
     d.text((chat_x + 44, chat_y + 40), "讲题", font=font("head", 26), fill=(*MUTED, int(255 * p2)), anchor="lm")
-    d.text((chat_x + 110, chat_y + 40), "数学", font=font("body", 22), fill=(*BLUE, int(255 * p2)), anchor="lm")
+    d.text((chat_x + 110, chat_y + 40), "物理", font=font("body", 22), fill=(*GREEN, int(255 * p2)), anchor="lm")
 
     # 照片飞行
     thumb_w, thumb_h = 250, 170
@@ -534,9 +534,9 @@ def scene_photo(t):
 
 # ---------------------------------------------------------------- 场景：错题本
 MISTAKES = [
-    ("数学", "三次函数求闭区间最值，端点别忘了代", "11/30", BLUE, BLUE_L),
+    ("物理", "斜面上的摩擦力方向总判断反", "11/30", GREEN, GREEN_L),
     ("英语", "主旨题两个选项都对，怎么排除？", "11/29", RED, RED_L),
-    ("数学", "三角函数平移方向总搞反", "11/28", BLUE, BLUE_L),
+    ("历史", "材料题怎么分层才不漏点？", "11/28", (122, 90, 58), (243, 235, 223)),
 ]
 
 
@@ -632,7 +632,7 @@ def scene_cta(t):
     p1 = ease_out(seq(t, 0.3, 0.8))
     if p1 > 0:
         d.text((960, 400 + (1 - p1) * 20), "每天 18:00，陪你学", font=font("head", 78), fill=(*INK, int(255 * p1)), anchor="mm")
-        d.text((960, 490 + (1 - p1) * 16), "数学 · 英语 · 拍照讲题 · 错题本", font=font("body", 32), fill=(*MUTED, int(255 * p1)), anchor="mm")
+        d.text((960, 490 + (1 - p1) * 16), "高中全科 · 拍照讲题 · 错题本", font=font("body", 32), fill=(*MUTED, int(255 * p1)), anchor="mm")
 
     p2 = ease_out(seq(t, 0.85, 0.7))
     if p2 > 0:
@@ -803,12 +803,12 @@ def render_video():
     ], check=True)
     print("mp4:", mp4, flush=True)
 
-    render_frame(6.4).save(os.path.join(OUT, "cover.png"))
+    render_frame(12.0).save(os.path.join(OUT, "cover.png"))
 
     teaser = os.path.join(OUT, "teaser.gif")
     subprocess.run([
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-        "-ss", "8.9", "-t", "7.4", "-i", mp4,
+        "-ss", "10.3", "-t", "5.3", "-i", mp4,
         "-vf", "fps=12,scale=680:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5",
         "-loop", "0", teaser,
     ], check=True)

@@ -31,33 +31,76 @@
   const DEFAULT_SETTINGS = { apiKey: '', model: 'deepseek-flash', remindHour: 18 };
   const VISION_MODELS = new Set(['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp']);
   const MODEL_ALIAS = { 'deepseek-chat': 'deepseek-flash', 'deepseek-reasoner': 'deepseek-v4-pro' };
-  const DEFAULT_TASKS = [
-    { subject: 'math', text: '完成 1 组选择填空（限时 20 分钟）' },
-    { subject: 'math', text: '复盘 3 道错题，写清错因' },
-    { subject: 'english', text: '背 40 个单词（早晚各一遍）' },
-    { subject: 'english', text: '精读 1 篇阅读，标出长难句' },
+  const SUBJECTS = [
+    { id: 'chinese', name: '语文', fg: '#8a5a2b', bg: '#f7ecdd', hint: '可以贴原文、题干、作文材料，或者你写的答案。',
+      exampleLabel: '语文 · 文言虚词', example: '《赤壁赋》里「而」的用法怎么系统梳理？' },
+    { id: 'math', name: '数学', fg: '#3c5aa6', bg: '#e8eefb', hint: '公式可以用 $...$ 写，卡住的那一步也贴给我。',
+      exampleLabel: '数学 · 导数最值', example: '已知 f(x)=x³-3x²+2，求 [0,3] 上的最值，我求导后卡住了。' },
+    { id: 'english', name: '英语', fg: '#a44a4a', bg: '#fdeaea', hint: '阅读题干、选项、长难句，或者语法点都行。',
+      exampleLabel: '英语 · 主旨题', example: '阅读主旨题两个选项都对，怎么快速排除？' },
+    { id: 'physics', name: '物理', fg: '#2f6b4f', bg: '#e6f0e9', hint: '把已知条件、受力情况或运动过程写清楚。',
+      exampleLabel: '物理 · 受力分析', example: '滑块沿斜面下滑，摩擦力方向怎么判断？' },
+    { id: 'chemistry', name: '化学', fg: '#7a4f9e', bg: '#f1e9f8', hint: '方程式、实验现象、计算过程都可以贴。',
+      exampleLabel: '化学 · 方程式配平', example: '配平 FeS2 + O2 → Fe2O3 + SO2，并说明反应条件。' },
+    { id: 'biology', name: '生物', fg: '#4a7a2f', bg: '#ecf4e4', hint: '概念、遗传图谱、实验设计都可以问。',
+      exampleLabel: '生物 · 遗传比例', example: '两对等位基因自由交配，后代表现型比例怎么算？' },
+    { id: 'politics', name: '政治', fg: '#9a5a1e', bg: '#fbeedf', hint: '把材料和题目一起贴来，我帮你搭答题框架。',
+      exampleLabel: '政治 · 哲学原理', example: '「矛盾普遍性与特殊性」怎么用在材料题里？' },
+    { id: 'history', name: '历史', fg: '#7a5a3a', bg: '#f3ebdf', hint: '史料、时间点、要比较的对象都可以贴。',
+      exampleLabel: '历史 · 材料题', example: '分析 19 世纪中后期中国社会结构变化，怎么分层作答？' },
+    { id: 'geography', name: '地理', fg: '#2b6f7a', bg: '#e3f1f2', hint: '图表题把图例和坐标说清楚，我帮你读图。',
+      exampleLabel: '地理 · 等高线', example: '等高线地形图怎么判断河流流向和流速？' },
   ];
-  const SYSTEM_PROMPTS = {
-    math:
-      '你是一位有 20 年经验的中国高中数学老师，正在辅导一名高中生。要求：' +
-      '1) 先一句话点明这道题考什么知识点；2) 再讲突破口和思路（为什么想到这一步）；' +
-      '3) 然后分步骤推导，每一步写清依据，关键变形不能跳步；4) 最后总结易错点和可迁移的结论。' +
-      '公式一律用 $...$ 行内 LaTeX 或 $$...$$ 独立公式；中文回答，语气清楚、不啰嗦。' +
-      '如果学生发来图片，先用一句话复述你识别到的题目（公式用 LaTeX），识别不清的地方直接说明并请他补拍。' +
-      '如果题目信息不全，先指出缺什么再给可做的部分。如果学生明确说只要提示，就不要给完整答案。',
-    english:
-      '你是一位中国高中英语老师，正在辅导一名高中生。要求：' +
-      '1) 先给结论（答案 / 正确选项 / 句子主干）；2) 再拆解依据：语法结构、词汇辨析、上下文逻辑；' +
-      '3) 指出错误选项或常见理解错在哪里；4) 最后给 1-2 个可迁移的表达或记忆点。' +
-      '如果学生发来图片，先用一句话复述你识别到的英文题干或句子，识别不清的地方直接说明并请他补拍。' +
-      '讲解长难句时先划主干再补修饰成分；必要时给中文翻译和同义替换。中文回答，例句保留英文。',
+  const SUBJECT_MAP = Object.fromEntries(SUBJECTS.map((s) => [s.id, s]));
+  const SUBJECT_LABEL = Object.fromEntries(SUBJECTS.map((s) => [s.id, s.name]));
+  const subjectOf = (id) => SUBJECT_MAP[id] || SUBJECTS[1];
+  const blankChats = () => Object.fromEntries(SUBJECTS.map((s) => [s.id, []]));
+
+  const DEFAULT_TASKS = [
+    { subject: 'math', text: '完成 1 组限时练习（20 分钟）' },
+    { subject: 'english', text: '背 40 个单词（早晚各一遍）' },
+    { subject: 'chinese', text: '读 1 篇时评，摘 3 个论点' },
+    { subject: 'physics', text: '复盘 3 道错题，写清错因' },
+  ];
+
+  const SHARED_RULES =
+    '中文回答，语气清楚、不啰嗦；公式一律用 $...$ 行内 LaTeX 或 $$...$$ 独立公式。' +
+    '如果学生发来图片，先用一句话复述你识别到的题目，识别不清的地方直接说明并请他补拍。' +
+    '如果题目信息不全，先指出缺什么再给可做的部分。如果学生明确说只要提示，就不要给完整答案。';
+
+  const SUBJECT_FOCUS = {
+    chinese: '文言文先断句、再逐句落实重点实词与句式；现代文阅读先判断题型，再给可套用的答题思路；诗歌鉴赏按「意象—手法—情感」三层展开；作文先审题立意、再列提纲。',
+    math: '先点明考点，再讲突破口，然后分步推导，关键变形不跳步，最后总结易错点与可迁移结论。',
+    english: '先给结论（答案 / 正确选项 / 句子主干），再拆依据：语法结构、词汇辨析、上下文逻辑；指出干扰项错在哪，最后给可迁移表达。',
+    physics: '先明确研究对象与过程（受力分析、运动分段或电路化简），再写公式和适用条件，代入时统一单位，最后检查数量级与方向。',
+    chemistry: '方程式先配平并注明反应条件；实验题按「操作—现象—结论」组织；计算题写清物质的量与守恒关系。',
+    biology: '概念题回到教材表述；遗传题写清基因型推导与概率计算；实验题明确自变量、因变量与对照。',
+    politics: '先定位教材模块（经济 / 政治 / 文化 / 哲学），再给答题框架与术语，结合材料分点作答，避免空喊口号。',
+    history: '先定时空与阶段特征，再做史料分层（背景—内容—影响），分点作答并写明史实依据。',
+    geography: '自然地理抓要素与过程，人文地理抓区位因素；图表题先读图例与坐标，再描述分布特征并解释成因。',
   };
-  const SUBJECT_LABEL = { math: '数学', english: '英语' };
+
+  const SYSTEM_PROMPTS = Object.fromEntries(
+    SUBJECTS.map((s) => [
+      s.id,
+      `你是一位有 20 年经验的中国高中${s.name}老师，正在辅导一名高中生。` +
+        '请按这个顺序讲：1) 一句话点明这道题考什么；2) 讲突破口和思路（为什么想到这一步）；' +
+        '3) 拆成清晰步骤，依据写明白；4) 总结易错点和可迁移的结论。' +
+        SUBJECT_FOCUS[s.id] + SHARED_RULES,
+    ]),
+  );
 
   /* ---------- 状态 ---------- */
-  const blank = () => ({ settings: { ...DEFAULT_SETTINGS }, days: {}, mistakes: [], chats: { math: [], english: [] }, lastReminder: '' });
+  const blank = () => ({ settings: { ...DEFAULT_SETTINGS }, days: {}, mistakes: [], chats: blankChats(), lastReminder: '' });
   let state = loadState();
-  let currentSubject = 'math';
+  let currentSubject = (() => {
+    try {
+      const saved = localStorage.getItem('study-workbench-subject');
+      return SUBJECT_MAP[saved] ? saved : 'math';
+    } catch {
+      return 'math';
+    }
+  })();
   let sending = false;
   let pendingImage = null; // { dataUrl, thumb, name }
 
@@ -69,7 +112,7 @@
       ...blank(),
       ...parsed,
       settings,
-      chats: { math: [], english: [], ...(parsed.chats || {}) },
+      chats: { ...blankChats(), ...(parsed.chats || {}) },
       mistakes: Array.isArray(parsed.mistakes) ? parsed.mistakes : [],
       days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
     };
@@ -124,10 +167,11 @@
       const data = await res.json();
       if (!data.state) return;
       if (typeof data.rev === 'number' && data.rev > serverRev) {
-        const beforeMsgs = (state.chats.math?.length || 0) + (state.chats.english?.length || 0);
+        const countMsgs = (snap) => Object.values(snap.chats || {}).reduce((n, arr) => n + (arr?.length || 0), 0);
+        const beforeMsgs = countMsgs(state);
         serverRev = data.rev;
         state = normalizeState(data.state);
-        const afterMsgs = (state.chats.math?.length || 0) + (state.chats.english?.length || 0);
+        const afterMsgs = countMsgs(state);
         if (afterMsgs > beforeMsgs) toast('手机同步来新内容');
         try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* ignore */ }
         renderAll();
@@ -243,7 +287,7 @@
       el.heroSub.textContent = '点「添加」列一条今天要完成的事。';
     } else if (pct === 0) {
       el.heroTitle.textContent = '今天还没有开始';
-      el.heroSub.textContent = '先做 25 分钟数学，启动仪式感很重要。';
+      el.heroSub.textContent = '先挑最没把握的一科，做 25 分钟。';
     } else if (pct === 100) {
       el.heroTitle.textContent = '任务全部完成 🎉';
       el.heroSub.textContent = '记得打卡，把连续天数接上。';
@@ -276,8 +320,11 @@
       text.className = 'task-text';
       text.textContent = task.text;
       const tag = document.createElement('em');
-      tag.className = `tag ${task.subject}`;
-      tag.textContent = SUBJECT_LABEL[task.subject];
+      const meta = subjectOf(task.subject);
+      tag.className = 'tag';
+      tag.style.background = meta.bg;
+      tag.style.color = meta.fg;
+      tag.textContent = meta.name;
       label.append(box, text, tag);
 
       const del = document.createElement('button');
@@ -306,14 +353,13 @@
     if (msgs.length === 0) {
       const box = document.createElement('div');
       box.className = 'empty-chat';
+      const meta = subjectOf(currentSubject);
       box.innerHTML = `
         <div class="empty-icon">✎</div>
-        <h3>把卡住的题发给我</h3>
-        <p>支持直接粘贴题目、你的演算过程、选项，或者只说「这一步为什么成立」。</p>
+        <h3>把卡住的${esc(meta.name)}题发给我</h3>
+        <p>支持拍照上传、直接粘贴题目，或者只写你卡住的那一步。</p>
         <div class="examples">
-          <button data-fill="已知 f(x)=x³-3x²+2，求 f(x) 在区间 [0,3] 上的最大值和最小值。我求导后不知道该怎么往下判断。">数学 · 导数求最值</button>
-          <button data-fill="英语阅读主旨题，两个选项看起来都对，怎么快速排除？用 2023 新高考 I 卷的阅读风格举例说明。">英语 · 主旨题排除法</button>
-          <button data-fill="帮我讲清楚 if 虚拟语气里省略 if 后的倒装规则，并给 3 个例句。">英语 · 虚拟语气倒装</button>
+          <button data-fill="${esc(meta.example)}">${esc(meta.exampleLabel)}</button>
         </div>`;
       box.querySelectorAll('[data-fill]').forEach((b) =>
         b.addEventListener('click', () => {
@@ -373,7 +419,7 @@
     el.chat.scrollTop = el.chat.scrollHeight;
   }
 
-  /* 轻量 Markdown 渲染；数学公式交给 KaTeX auto-render */
+  /* 轻量 Markdown 渲染；公式交给 KaTeX auto-render */
   function renderInto(node, text) {
     node.innerHTML = markdown(text);
     if (window.renderMathInElement) {
@@ -901,7 +947,8 @@
       card.className = 'mistake';
       const date = new Date(m.createdAt);
       const summary = document.createElement('summary');
-      summary.innerHTML = `<span class="tag ${m.subject}">${SUBJECT_LABEL[m.subject]}</span>
+      const meta = subjectOf(m.subject);
+      summary.innerHTML = `<span class="tag" style="background:${meta.bg};color:${meta.fg}">${meta.name}</span>
         <span class="m-q">${esc(m.question.slice(0, 60))}${m.question.length > 60 ? '…' : ''}</span>
         <span class="m-date">${date.getMonth() + 1}/${date.getDate()}</span>`;
       const inner = document.createElement('div');
@@ -1033,12 +1080,12 @@
     state.lastReminder = key;
     save();
     showBanner();
-    notify('该学数学和英语了', '18:00 到，先做 25 分钟数学，再精读一篇英语阅读。');
+    notify('该学习啦', '18:00 到，先挑最弱的一科做 25 分钟，再复盘今天的错题。');
   }
 
   function showBanner() {
     const h = state.settings.remindHour;
-    el.bannerSub.textContent = `先花 25 分钟做数学，再精读一篇英语阅读。今天的错题记得存进错题本。`;
+    el.bannerSub.textContent = '先挑最弱的一科做 25 分钟，再复盘今天的错题；哪个知识点没懂就拍照发我。';
     el.reminderBanner.querySelector('strong').textContent = `${pad(h)}:00 学习时间到`;
     el.reminderBanner.classList.remove('hidden');
   }
@@ -1064,6 +1111,11 @@
     const p = await Notification.requestPermission();
     paintNotifyState();
     if (p === 'granted') { toast('桌面通知已开启'); notify('通知已开启', '每天到点我会在这儿提醒你。'); }
+  }
+
+  function fillSubjectSelect() {
+    el.newTaskSubject.innerHTML = SUBJECTS.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
+    el.newTaskSubject.value = currentSubject;
   }
 
   function fillHourSelect() {
@@ -1094,17 +1146,33 @@
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${name}`));
   }
 
+  function renderSubjectSwitch() {
+    el.subjectSwitch.innerHTML = '';
+    for (const meta of SUBJECTS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'subj-btn' + (meta.id === currentSubject ? ' active' : '');
+      btn.dataset.subject = meta.id;
+      btn.textContent = meta.name;
+      btn.style.setProperty('--subj-fg', meta.fg);
+      btn.style.setProperty('--subj-bg', meta.bg);
+      el.subjectSwitch.append(btn);
+    }
+    const active = el.subjectSwitch.querySelector('.subj-btn.active');
+    if (active && typeof active.scrollIntoView === 'function') active.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
   function syncSubjectUI() {
-    el.subjectSwitch.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.subject === currentSubject));
-    el.questionInput.placeholder = currentSubject === 'math'
-      ? '把不会的数学题贴进来：题目原文、你的演算、卡在哪一步。公式可用 $...$ 写。'
-      : '把不会的英语题贴进来：阅读题干、选项、长难句，或语法点。';
+    const meta = subjectOf(currentSubject);
+    renderSubjectSwitch();
+    el.questionInput.placeholder = `把不会的${meta.name}题贴进来：${meta.hint}`;
     renderChat();
   }
 
   /* ---------- 事件 ---------- */
   function bind() {
     el.btnAddTask.addEventListener('click', () => {
+      el.newTaskSubject.value = currentSubject;
       el.addTaskForm.classList.toggle('hidden');
       if (!el.addTaskForm.classList.contains('hidden')) el.newTaskText.focus();
     });
@@ -1112,7 +1180,7 @@
       e.preventDefault();
       const text = el.newTaskText.value.trim();
       if (!text) return;
-      today().tasks.push({ id: uid(), subject: el.newTaskSubject.value, text, done: false });
+      today().tasks.push({ id: uid(), subject: el.newTaskSubject.value || currentSubject, text, done: false });
       el.newTaskText.value = '';
       el.addTaskForm.classList.add('hidden');
       save(); renderTasks(); renderHero();
@@ -1184,9 +1252,10 @@
     });
 
     el.subjectSwitch.addEventListener('click', (e) => {
-      const btn = e.target.closest('.seg-btn');
+      const btn = e.target.closest('.subj-btn');
       if (!btn) return;
       currentSubject = btn.dataset.subject;
+      try { localStorage.setItem('study-workbench-subject', currentSubject); } catch { /* ignore */ }
       syncSubjectUI();
     });
 
@@ -1282,6 +1351,7 @@
   }
 
   /* ---------- 启动 ---------- */
+  fillSubjectSelect();
   fillHourSelect();
   renderAll();
   bind();

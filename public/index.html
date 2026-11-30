@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>学习工作台 · 数学与英语</title>
+<title>学习工作台 · 高中全科</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6b4f'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23f4f8f2' font-family='Georgia,serif'%3E%E2%88%91%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="/style.css" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
@@ -32,7 +32,7 @@
     <span class="banner-dot"></span>
     <div class="banner-text">
       <strong>18:00 学习时间到</strong>
-      <span id="bannerSub">先花 25 分钟做数学，再精读一篇英语阅读。</span>
+      <span id="bannerSub">先挑最弱的一科做 25 分钟，再复盘今天的错题。</span>
     </div>
     <button class="banner-btn" id="bannerGo">开始今天的题 →</button>
     <button class="banner-close" id="bannerClose" aria-label="关闭">×</button>
@@ -65,7 +65,7 @@
           <button class="ghost-btn" id="btnAddTask">＋ 添加</button>
         </div>
         <form id="addTaskForm" class="add-task hidden">
-          <select id="newTaskSubject"><option value="math">数学</option><option value="english">英语</option></select>
+          <select id="newTaskSubject" aria-label="科目"></select>
           <input id="newTaskText" type="text" placeholder="例如：刷 10 道三角函数题" maxlength="60" />
           <button type="submit">加</button>
         </form>
@@ -96,10 +96,7 @@
 
       <div class="tab-panel" id="tab-tutor">
         <div class="tutor-bar">
-          <div class="seg" id="subjectSwitch">
-            <button class="seg-btn active" data-subject="math">数学</button>
-            <button class="seg-btn" data-subject="english">英语</button>
-          </div>
+          <div class="subject-scroll" id="subjectSwitch" role="tablist" aria-label="选择科目"></div>
           <div class="tutor-actions">
             <span class="status-dot" id="apiStatus" title="API 状态"></span>
             <button class="ghost-btn small" id="btnNewChat">新对话</button>
@@ -149,7 +146,7 @@
 
   <footer class="foot">
     <span>数据只保存在本机浏览器 · 讲题由 DeepSeek 提供</span>
-    <span id="footTip">每天 18:00 提醒你学数学和英语</span>
+    <span id="footTip">高中九科 · 每天 18:00 提醒你学习</span>
   </footer>
 </div>
 
