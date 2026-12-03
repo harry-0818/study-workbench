@@ -789,10 +789,13 @@
 
   async function ocrImage(dataUrl) {
     const res = await fetch('/api/ocr', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl }),
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ image: dataUrl }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `识别失败（${res.status}）`);
+    if (!res.ok) {
+      if (data.needPair) showPairGate();
+      throw new Error(data.error || `识别失败（${res.status}）`);
+    }
     return data;
   }
 
@@ -910,12 +913,21 @@
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-API-Key': state.settings.apiKey || '' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders(), 'X-API-Key': state.settings.apiKey || '' },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
         let detail = `请求失败（${res.status}）`;
-        try { detail = (await res.json()).error || detail; } catch { /* ignore */ }
+        let needPair = false;
+        try {
+          const data = await res.json();
+          detail = data.error || detail;
+          needPair = Boolean(data.needPair);
+        } catch { /* ignore */ }
+        if (needPair) {
+          showPairGate();
+          throw new Error('这台设备还没配对。在电脑上点右上角 📱 重新扫码，或把配对链接粘到弹窗里。');
+        }
         throw new Error(detail);
       }
       await readStream(res, (json) => {
