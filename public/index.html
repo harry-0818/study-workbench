@@ -120,6 +120,7 @@
           <div class="composer-foot">
             <div class="chips">
               <button class="chip photo-chip" id="btnPhoto">📷 拍照 / 上传</button>
+              <button class="chip net-chip active" id="btnNet" title="让模型自己决定要不要上网查">🌐 联网</button>
               <button class="chip" data-prompt="先只给我思路提示，不要直接给答案。">只给提示</button>
               <button class="chip" data-prompt="请一步步详细讲解，每一步说明为什么这样做。">逐步详解</button>
               <button class="chip" data-prompt="请出 3 道同类型、难度接近的练习题，并给出答案。">出同类题</button>
@@ -169,6 +170,16 @@
         <option value="deepseek-flash">deepseek-flash（快，支持拍照识图）</option>
         <option value="deepseek-v4-pro">deepseek-v4-pro（慢，难题更稳，不支持拍照）</option>
       </select>
+      <small>联网搜索需要 deepseek-flash；开启「🌐 联网」时会自动使用它。</small>
+    </label>
+
+    <label class="field">
+      <span>联网搜索</span>
+      <select id="webSearchDepthInput">
+        <option value="fast">快速搜索（推荐：一次检索，带引用）</option>
+        <option value="deep">深度思考搜索（慢：边推理边检索）</option>
+      </select>
+      <small>讲题时由模型判断要不要联网；输入框上方的「🌐 联网」可以随时关掉。</small>
     </label>
 
     <label class="field">

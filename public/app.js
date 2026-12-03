@@ -28,7 +28,7 @@
   let serverRev = 0;
   let pushing = false;
   let pushTimer = null;
-  const DEFAULT_SETTINGS = { apiKey: '', model: 'deepseek-flash', remindHour: 18 };
+  const DEFAULT_SETTINGS = { apiKey: '', model: 'deepseek-flash', remindHour: 18, webSearch: true, webSearchDepth: 'fast' };
   const VISION_MODELS = new Set(['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp']);
   const MODEL_ALIAS = { 'deepseek-chat': 'deepseek-flash', 'deepseek-reasoner': 'deepseek-v4-pro' };
   const SUBJECTS = [
@@ -66,7 +66,8 @@
   const SHARED_RULES =
     '中文回答，语气清楚、不啰嗦；公式一律用 $...$ 行内 LaTeX 或 $$...$$ 独立公式。' +
     '如果学生发来图片，先用一句话复述你识别到的题目，识别不清的地方直接说明并请他补拍。' +
-    '如果题目信息不全，先指出缺什么再给可做的部分。如果学生明确说只要提示，就不要给完整答案。';
+    '如果题目信息不全，先指出缺什么再给可做的部分。如果学生明确说只要提示，就不要给完整答案。' +
+    '如果联网查到了资料，回答里要注明来源；没查到就直接说没查到，不要编造链接。';
 
   const SUBJECT_FOCUS = {
     chinese: '文言文先断句、再逐句落实重点实词与句式；现代文阅读先判断题型，再给可套用的答题思路；诗歌鉴赏按「意象—手法—情感」三层展开；作文先审题立意、再列提纲。',
@@ -103,6 +104,7 @@
   })();
   let sending = false;
   let pendingImage = null; // { dataUrl, thumb, name }
+  let webSwitchWarned = false;
 
   function normalizeState(parsed) {
     if (!parsed || typeof parsed !== 'object') return blank();
@@ -241,7 +243,8 @@
     pairGate: $('#pairGate'), pairLinkInput: $('#pairLinkInput'), btnPairLink: $('#btnPairLink'),
     composer: $('#composer'), attachRow: $('#attachRow'), attachThumb: $('#attachThumb'), attachName: $('#attachName'),
     attachMeta: $('#attachMeta'), attachRemove: $('#attachRemove'), btnPhoto: $('#btnPhoto'), fileInput: $('#fileInput'),
-    dropHint: $('#dropHint'), cameraModal: $('#cameraModal'), cameraVideo: $('#cameraVideo'),
+    dropHint: $('#dropHint'), btnNet: $('#btnNet'), webSearchDepthInput: $('#webSearchDepthInput'),
+    cameraModal: $('#cameraModal'), cameraVideo: $('#cameraVideo'),
     btnCameraCancel: $('#btnCameraCancel'), btnCameraFile: $('#btnCameraFile'), btnShutter: $('#btnShutter'),
     toast: null,
   };
@@ -386,8 +389,11 @@
     body.className = 'bubble';
     if (m.role === 'assistant') {
       body.classList.add('md');
-      renderInto(body, m.content);
+      const contentEl = document.createElement('div');
+      contentEl.className = 'md-content';
+      body.append(contentEl);
       if (m.error) body.classList.add('error');
+      if (Array.isArray(m.sources) && m.sources.length && !m.error) body.append(buildSources(m.sources));
       if (m.content && !m.error) {
         const actions = document.createElement('div');
         actions.className = 'msg-actions';
@@ -398,6 +404,7 @@
         actions.append(btn);
         body.append(actions);
       }
+      renderInto(contentEl, m.content);
     } else {
       if (m.image) {
         const img = document.createElement('img');
@@ -412,6 +419,38 @@
       if (textNode.textContent) body.append(textNode);
     }
     wrap.append(who, body);
+    return wrap;
+  }
+
+  function dedupeSources(list) {
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+      if (!item || !item.url || seen.has(item.url)) continue;
+      seen.add(item.url);
+      out.push(item);
+    }
+    return out;
+  }
+
+  function buildSources(list) {
+    const wrap = document.createElement('div');
+    wrap.className = 'sources';
+    const label = document.createElement('span');
+    label.className = 'sources-label';
+    label.textContent = '参考来源';
+    wrap.append(label);
+    list.slice(0, 6).forEach((item) => {
+      const a = document.createElement('a');
+      a.href = item.url;
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      let host = item.url;
+      try { host = new URL(item.url).hostname.replace(/^www\./, ''); } catch { /* 保留原串 */ }
+      a.textContent = item.title ? item.title : host;
+      a.title = item.url;
+      wrap.append(a);
+    });
     return wrap;
   }
 
@@ -779,7 +818,13 @@
     }
 
     const msgs = state.chats[currentSubject];
-    const vision = modelSupportsVision(state.settings.model);
+    const wantWeb = state.settings.webSearch !== false;
+    const effectiveModel = wantWeb && state.settings.model !== 'deepseek-flash' ? 'deepseek-flash' : state.settings.model;
+    const vision = modelSupportsVision(effectiveModel);
+    if (wantWeb && effectiveModel !== state.settings.model && !webSwitchWarned) {
+      webSwitchWarned = true;
+      toast('联网搜索需要 deepseek-flash，本次自动切换');
+    }
     let content = typed;
     let display = typed;
     let note = '';
@@ -842,9 +887,25 @@
     }
 
     const payload = {
-      model: state.settings.model,
+      model: effectiveModel,
       messages: [{ role: 'system', content: SYSTEM_PROMPTS[currentSubject] }, ...apiMessages],
     };
+    if (wantWeb) {
+      payload.tools = [{ type: 'deepseek_web_search' }, { type: 'deepseek_read_url' }];
+      payload.thinking = { type: state.settings.webSearchDepth === 'deep' ? 'enabled' : 'disabled' };
+    }
+
+    const contentEl = bubble.querySelector('.md-content');
+    let statusEl = null;
+    let sources = [];
+    if (wantWeb) {
+      statusEl = document.createElement('div');
+      statusEl.className = 'search-status';
+      statusEl.textContent = state.settings.webSearchDepth === 'deep' ? '正在深度检索…' : '联网搜索中…';
+      body.insertBefore(statusEl, contentEl);
+    }
+    const setStatus = (text) => { if (statusEl) statusEl.textContent = text; };
+    const hideStatus = () => { if (statusEl) { statusEl.remove(); statusEl = null; } };
 
     try {
       const res = await fetch('/api/chat', {
@@ -857,19 +918,60 @@
         try { detail = (await res.json()).error || detail; } catch { /* ignore */ }
         throw new Error(detail);
       }
-      await readStream(res, (delta) => {
-        holder.content += delta;
-        body.textContent = holder.content;
-        scrollChat();
+      await readStream(res, (json) => {
+        if (json && json.error) throw new Error(json.error.message || '模型返回了错误');
+        const choice = json && json.choices && json.choices[0];
+        if (!choice) return;
+
+        const evt = choice.server_tool_event;
+        if (evt) {
+          const call = evt.call || {};
+          if (evt.type === 'call_started' && call.action && call.action.type === 'search') {
+            const qs = (call.action.action && call.action.action.queries) || call.action.queries || [];
+            setStatus(qs.length ? `正在搜索：${qs.slice(0, 2).join(' / ')}` : '正在联网搜索…');
+          } else if (evt.type === 'call_completed') {
+            const found = Array.isArray(call.sources) ? call.sources.length : 0;
+            for (const src of call.sources || []) {
+              if (src && src.url) sources.push({ url: src.url, title: src.title || src.site_name || '' });
+            }
+            if (call.status === 'completed') setStatus(found ? `找到 ${found} 条资料，正在整理…` : '没搜到可用资料，继续作答…');
+          }
+        }
+
+        const delta = choice.delta || {};
+        if (delta.content) {
+          hideStatus();
+          holder.content += delta.content;
+          contentEl.textContent = holder.content;
+          scrollChat();
+        }
+        if (Array.isArray(delta.annotations)) {
+          for (const item of delta.annotations) {
+            const cite = item && item.url_citation;
+            if (cite && cite.url) sources.push({ url: cite.url, title: cite.title || '' });
+          }
+        }
+        if (Array.isArray(delta.server_tool_calls)) {
+          for (const step of delta.server_tool_calls) {
+            for (const call of (step && step.calls) || []) {
+              for (const src of call.sources || []) {
+                if (src && src.url) sources.push({ url: src.url, title: src.title || src.site_name || '' });
+              }
+            }
+          }
+        }
       });
+      hideStatus();
       if (!holder.content.trim()) throw new Error('模型没有返回内容，换个模型再试一次。');
-      renderInto(body, holder.content);
+      sources = dedupeSources(sources);
+      if (sources.length) holder.sources = sources;
       msgs.push(holder);
     } catch (err) {
+      hideStatus();
       holder.error = true;
       holder.content = `⚠️ ${err.message}\n\n检查：设置里是否填了 DeepSeek API Key、本机网络是否可用、当前模型是否支持图片。`;
       body.classList.add('error');
-      body.textContent = holder.content;
+      contentEl.textContent = holder.content;
       msgs.push(holder);
     } finally {
       save();
@@ -881,7 +983,7 @@
     }
   }
 
-  async function readStream(res, onDelta) {
+  async function readStream(res, onChunk) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -896,11 +998,13 @@
           if (!line.startsWith('data:')) continue;
           const data = line.slice(5).trim();
           if (!data || data === '[DONE]') continue;
+          let json;
           try {
-            const json = JSON.parse(data);
-            const delta = json?.choices?.[0]?.delta?.content;
-            if (delta) onDelta(delta);
-          } catch { /* 忽略不完整片段 */ }
+            json = JSON.parse(data);
+          } catch {
+            continue;
+          }
+          onChunk(json);
         }
       }
     }
@@ -1094,6 +1198,7 @@
   function openSettings() {
     el.apiKeyInput.value = state.settings.apiKey || '';
     el.modelInput.value = state.settings.model;
+    el.webSearchDepthInput.value = state.settings.webSearchDepth === 'deep' ? 'deep' : 'fast';
     el.remindHourInput.value = String(state.settings.remindHour);
     paintNotifyState();
     el.modal.classList.remove('hidden');
@@ -1284,6 +1389,13 @@
     document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => switchTab(t.dataset.tab)));
     el.btnExport.addEventListener('click', exportMistakes);
 
+    el.btnNet.addEventListener('click', () => {
+      state.settings.webSearch = state.settings.webSearch === false;
+      save();
+      paintNetChip();
+      toast(state.settings.webSearch ? '已开启联网搜索' : '已关闭联网，改为纯模型回答');
+    });
+
     el.btnPair.addEventListener('click', openPairing);
     el.btnClosePair.addEventListener('click', closePairing);
     el.btnClosePair2.addEventListener('click', closePairing);
@@ -1298,6 +1410,7 @@
       state.settings.apiKey = el.apiKeyInput.value.trim();
       state.settings.model = el.modelInput.value;
       state.settings.remindHour = Number(el.remindHourInput.value);
+      state.settings.webSearchDepth = el.webSearchDepthInput.value === 'deep' ? 'deep' : 'fast';
       save(); closeSettings(); paintApiStatus();
       if (pendingImage) {
         el.attachMeta.textContent = modelSupportsVision(state.settings.model)
@@ -1324,6 +1437,15 @@
     });
 
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSettings(); closeCamera(); closePairing(); } });
+  }
+
+  function paintNetChip() {
+    const on = state.settings.webSearch !== false;
+    el.btnNet.classList.toggle('active', on);
+    el.btnNet.setAttribute('aria-pressed', String(on));
+    el.btnNet.title = on
+      ? `联网搜索已开启（${state.settings.webSearchDepth === 'deep' ? '深度检索' : '快速检索'}），点一下关闭`
+      : '联网搜索已关闭，点一下开启';
   }
 
   function paintApiStatus() {
@@ -1356,6 +1478,7 @@
   renderAll();
   bind();
   paintTimer();
+  paintNetChip();
   syncSubjectUI();
   switchTab('tutor');
   probeServer();

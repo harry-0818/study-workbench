@@ -263,7 +263,7 @@ async function handleOcr(req, res) {
 async function handleChat(req, res) {
   const started = Date.now();
   const body = await readBody(req, 14 * 1024 * 1024);
-  const { messages, model, temperature } = body || {};
+  const { messages, model, temperature, tools, thinking } = body || {};
   if (!Array.isArray(messages) || messages.length === 0) {
     return json(res, 400, { error: 'messages 不能为空' });
   }
@@ -279,6 +279,16 @@ async function handleChat(req, res) {
     temperature: typeof temperature === 'number' ? temperature : 0.5,
     max_tokens: 4096,
   };
+
+  // 只放行 DeepSeek 自带的服务端联网工具
+  const ALLOWED_TOOLS = new Set(['deepseek_web_search', 'deepseek_read_url']);
+  if (Array.isArray(tools)) {
+    const safe = tools.filter((t) => t && ALLOWED_TOOLS.has(t.type)).slice(0, 2);
+    if (safe.length) payload.tools = safe;
+  }
+  if (thinking && typeof thinking === 'object' && ['enabled', 'disabled'].includes(thinking.type)) {
+    payload.thinking = { type: thinking.type };
+  }
 
   const controller = new AbortController();
   req.on('close', () => controller.abort());
